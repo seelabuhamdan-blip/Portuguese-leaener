@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Detetive das Frutas - Mercado</title>
+  <style>
+    /* Simple, colorful styles designed for kids (age 7-9) */
+    :root{
+      --bg:#FFF9F1;
+      --card:#FFFFFF;
+      --accent:#FFB74D;
+      --accent2:#2E7D32;
+      --muted:#6B6B6B;
+      font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg),#FFF3E0);
+      display:flex;align-items:center;justify-content:center;padding:20px;
+    }
+    .app{
+      width:100%;max-width:980px;background:linear-gradient(180deg,#fff,#FFF8E1);
+      border-radius:20px;box-shadow:0 12px 30px rgba(0,0,0,0.12);overflow:hidden;
+      display:grid;grid-template-columns:380px 1fr;
+    }
+    /* Left column: detective notebook */
+    .left{
+      background:linear-gradient(135deg,#FFFDE7,#FFF3E0);padding:18px;border-right:6px solid var(--accent);
+    }
+    h1{font-size:20px;margin:0 0 8px;color:var(--accent2)}
+    .notebook{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    .clues{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .clue{background:#FFF8E1;border:2px dashed #FFD54F;padding:8px;border-radius:8px;min-width:92px;text-align:center}
+    .score{margin-top:12px;padding:10px;background:#fff;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+    .btn{display:inline-block;padding:8px 12px;border-radius:10px;background:var(--accent2);color:white;text-decoration:none;cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* Right column: game board */
+    .right{padding:18px}
+    .scene{background:linear-gradient(180deg,#FFFDE7,#FFF3E0);border-radius:12px;padding:12px;min-height:380px;display:flex;flex-direction:column;gap:12px}
+    .market{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .fruit{
+      background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:3px solid transparent;transition:transform .12s,box-shadow .12s;
+      user-select:none
+    }
+    .fruit:active{transform:translateY(3px)}
+    .fruit.selected{box-shadow:0 10px 24px rgba(0,0,0,0.12);border-color:var(--accent)}
+    .emoji{font-size:44px}
+    .label{font-weight:700}
+    .controls{display:flex;gap:8px;align-items:center}
+
+    /* Sentence builder (drag/drop) */
+    .builder{background:#FFF7F3;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .tiles{display:flex;gap:8px;flex-wrap:wrap}
+    .tile{background:#fff;border-radius:8px;padding:8px 10px;cursor:grab;border:2px solid #FFE0B2}
+    .dropzone{min-height:44px;border:2px dashed #FFD54F;border-radius:10px;padding:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+    /* small screens */
+    @media(max-width:880px){
+      .app{grid-template-columns:1fr;}
+    }
+
+    /* fun confetti animation */
+    .celebrate{position:relative}
+    .confetti{position:absolute;inset:0;pointer-events:none}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Detetive das Frutas">
+    <div class="left">
+      <h1>Detetive das Frutas Jr.</h1>
+      <p class="small">Idade alvo: 7–9 — aprenda palavras, ouça pronúncia e construa frases!</p>
+
+      <div class="notebook" id="notebook">
+        <strong>Bloco de Notas</strong>
+        <div class="clues" id="clues" aria-live="polite">
+          <!-- collected words appear here -->
+        </div>
+        <div class="score" style="margin-top:12px">
+          <div>Estrelas: <strong id="stars">0</strong></div>
+          <div>Pontuação: <strong id="points">0</strong></div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button class="btn" id="hearBtn">Ouvir palavra</button>
+        <button class="btn" id="hintBtn">Dica</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <small class="small">Missão atual:</small>
+        <div style="margin-top:6px;background:#fff;padding:8px;border-radius:8px">Encontre as maçãs e construa a frase correta.</div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn" id="nextLevel">Próximo caso</button>
+      </div>
+
+    </div>
+
+    <div class="right">
+      <div class="scene" id="scene">
+        <div class="controls">
+          <div style="flex:1">
+            <strong id="prompt">Clique em a fruta que corresponde à palavra</strong>
+            <div class="small">Tente ouvir, colecionar e depois montar a frase!</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button class="btn" id="listenAll">Ouvir todas</button>
+            <div class="small">Vidas: <span id="lives">3</span></div>
+          </div>
+        </div>
+
+        <div class="market" id="market" aria-live="polite">
+          <!-- fruit cards inserted by JS -->
+        </div>
+
+        <div class="builder">
+          <div><strong>Construtor de Frases</strong> — arraste as palavras para o espaço abaixo</div>
+          <div class="tiles" id="wordBank">
+            <!-- draggable tiles -->
+          </div>
+          <div class="dropzone" id="sentenceZone" aria-label="Zona de sentença" ondragover="event.preventDefault()"></div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <button class="btn" id="checkBtn">Verificar frase</button>
+            <button class="btn" id="clearBtn">Limpar</button>
+            <div class="small" id="feedback"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Simple, single-file game logic for ages 7-9.
+    // Data set: fruit words and usable sentence templates.
+    const levels = [
+      {
+        id:1,
+        mission:'Encontre as maçãs',
+        words:[
+          {id:'maçã', label:'maçã', emoji:'🍎'},
+          {id:'banana', label:'banana', emoji:'🍌'},
+          {id:'laranja', label:'laranja', emoji:'🍊'},
+          {id:'uva', label:'uva', emoji:'🍇'},
+          {id:'morango', label:'morango', emoji:'🍓'}
+        ],
+        target:'maçã',
+        sentenceTemplates:[
+          {parts:['O','gato','pegou','a','maçã'], correct:true},
+          {parts:['Eu','comi','a','banana'], correct:false}
+        ]
+      },
+      {
+        id:2,
+        mission:'Ajude a vendedora a separar as frutas',
+        words:[
+          {id:'pera',label:'pera',emoji:'🍐'},
+          {id:'kiwi',label:'kiwi',emoji:'🥝'},
+          {id:'abacaxi',label:'abacaxi',emoji:'🍍'},
+          {id:'melancia',label:'melancia',emoji:'🍉'},
+          {id:'maçã',label:'maçã',emoji:'🍎'}
+        ],
+        target:'abacaxi',
+        sentenceTemplates:[{parts:['O','menino','trouxe','o','abacaxi'],correct:true}]
+      }
+    ];
+
+    // game state
+    let state = {levelIndex:0,points:0,stars:0,lives:3,collected:[]};
+
+    // DOM refs
+    const market = document.getElementById('market');
+    const clues = document.getElementById('clues');
+    const starsEl = document.getElementById('stars');
+    const pointsEl = document.getElementById('points');
+    const promptEl = document.getElementById('prompt');
+    const wordBank = document.getElementById('wordBank');
+    const sentenceZone = document.getElementById('sentenceZone');
+    const feedback = document.getElementById('feedback');
+    const livesEl = document.getElementById('lives');
+
+    function speak(text){
+      if('speechSynthesis' in window){
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang='pt-PT';
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function renderLevel(){
+      const level = levels[state.levelIndex];
+      if(!level) return;
+      promptEl.textContent = `Missão: ${level.mission} — clique na fruta certa quando ouvir a palavra.`;
+      market.innerHTML = '';
+      wordBank.innerHTML = '';
+      sentenceZone.innerHTML = '';
+      feedback.textContent='';
+
+      // shuffle
+      const fruits = shuffle([...level.words]);
+      fruits.forEach(f=>{
+        const card = document.createElement('button');
+        card.className='fruit';
+        card.setAttribute('data-id',f.id);
+        card.setAttribute('aria-label',f.label);
+        card.innerHTML = `<div class="emoji">${f.emoji}</div><div class="label">${f.label}</div>`;
+        card.addEventListener('click',() => onFruitClick(f));
+        market.appendChild(card);
+      });
+
+      // generate word tiles (mix correct words and small distractors)
+      const bankWords = shuffle(level.words.map(w=>w.label));
+      bankWords.forEach(w=>{
+        const tile = document.createElement('div');
+        tile.className='tile';
+        tile.draggable=true;
+        tile.textContent=w;
+        tile.addEventListener('dragstart',ev=>{
+          ev.dataTransfer.setData('text/plain',w);
+        });
+        wordBank.appendChild(tile);
+      });
+
+      // create a sentence template to be filled (split the correct sentence into tiles for 7-9)
+      const template = level.sentenceTemplates[0].parts; // simple first template
+      // also put a shuffled set of tiles including some extra words to make it slightly challenging
+      const extras = shuffle(['o','a','um','uma','gato','menino','trouxe','pegou','comi']);
+      const tilePool = shuffle([...new Set([...template, ...extras.slice(0,4)])]);
+
+      // ensure we have draggable words in the bank also for sentence part (for 7-9 they build)
+      tilePool.forEach(w=>{
+        const t = document.createElement('div');
+        t.className='tile';t.draggable=true;t.textContent=w;
+        t.addEventListener('dragstart',ev=>ev.dataTransfer.setData('text/plain',w));
+        wordBank.appendChild(t);
+      });
+
+      // add drop handler
+      sentenceZone.ondrop = ev => {
+        ev.preventDefault();
+        const w = ev.dataTransfer.getData('text/plain');
+        if(!w) return;
+        const node = document.createElement('div');
+        node.className='tile';node.textContent=w;node.draggable=true;
+        node.addEventListener('dragstart',ev=>ev.dataTransfer.setData('text/plain',w));
+        // allow removing on double click
+        node.addEventListener('dblclick',()=>node.remove());
+        sentenceZone.appendChild(node);
+      };
+
+      // auto-say target word to the player (listening comprehension)
+      setTimeout(()=>speak(level.target),400);
+    }
+
+    function onFruitClick(fruit){
+      const level = levels[state.levelIndex];
+      // mark visually
+      const buttons = market.querySelectorAll('.fruit');
+      buttons.forEach(b=>{b.classList.remove('selected')});
+      const btn = [...buttons].find(b=>b.dataset.id===fruit.id);
+      if(btn) btn.classList.add('selected');
+
+      // speak the word
+      speak(fruit.label);
+
+      // check if correct
+      if(fruit.label === level.target){
+        // collect
+        collectWord(fruit);
+        state.points += 25; state.stars +=1;
+        updateHUD();
+        // reward animation + confetti
+        celebrate(`${fruit.emoji} Acertou!`);
+      } else {
+        state.lives -=1; state.points = Math.max(0, state.points-5);
+        updateHUD();
+        speak('Ops! Tente novamente');
+        if(state.lives<=0){
+          gameOver();
+        }
+      }
+    }
+
+    function collectWord(f){
+      if(state.collected.includes(f.label)) return;
+      state.collected.push(f.label);
+      const c = document.createElement('div');
+      c.className='clue';c.textContent = `${f.emoji} ${f.label}`;
+      clues.appendChild(c);
+      // short hint bubble
+      setTimeout(()=>{
+        const bubble = document.createElement('div');bubble.className='small';bubble.style.marginTop='6px';bubble.textContent=`Significado: ${simpleDefinition(f.label)}`;
+        c.appendChild(bubble);
+      },600);
+    }
+
+    function updateHUD(){
+      document.getElementById('points').textContent = state.points;
+      document.getElementById('stars').textContent = state.stars;
+      document.getElementById('lives').textContent = state.lives;
+    }
+
+    function checkSentence(){
+      const tiles = [...sentenceZone.children].map(n=>n.textContent.trim());
+      const level = levels[state.levelIndex];
+      const correctParts = level.sentenceTemplates[0].parts;
+      if(arrEqual(tiles, correctParts)){
+        feedback.textContent='Frase correta! 🎉';
+        state.points += 40; state.stars +=2; updateHUD(); celebrate('Frase montada!');
+      } else {
+        feedback.textContent='Quase — tente reordenar as palavras.';
+        state.points = Math.max(0,state.points-10); updateHUD();
+      }
+    }
+
+    function celebrate(text){
+      // small confetti-ish effect using emojis
+      const app = document.querySelector('.app');
+      const conf = document.createElement('div');conf.className='confetti';conf.innerHTML = Array.from({length:12}).map(()=>{
+        const em = randomChoice(['✨','🎉','🍎','🍌','🍓','🍊']);
+        const x = Math.random()*90 + '%';
+        const y = Math.random()*90 + '%';
+        return `<div style="position:absolute;left:${x};top:${y};font-size:${Math.floor(Math.random()*22)+14}px">${em}</div>`;
+      }).join('');
+      app.appendChild(conf);
+      setTimeout(()=>conf.remove(),900);
+      speak(text);
+    }
+
+    function clearSentence(){ sentenceZone.innerHTML=''; feedback.textContent=''; }
+
+    function nextLevel(){
+      state.levelIndex = (state.levelIndex+1) % levels.length;
+      renderLevel();
+    }
+
+    function gameOver(){
+      alert('Suas vidas acabaram — volte para o início do caso!');
+      state.lives = 3; state.points = Math.max(0,state.points-20); state.collected=[];
+      clues.innerHTML=''; updateHUD(); renderLevel();
+    }
+
+    // helpers
+    function shuffle(a){
+      for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+      return a;
+    }
+    function arrEqual(a,b){ if(a.length!==b.length) return false; for(let i=0;i<a.length;i++) if(a[i]!=b[i]) return false; return true; }
+    function randomChoice(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+    function simpleDefinition(word){
+      // tiny kid-friendly definitions
+      const dict = {
+        'maçã':'Uma fruta redonda e doce.','banana':'Fruta amarela e comprida.','laranja':'Fruta cítrica, faz sumo.','uva':'Pequena e redonda.','morango':'Fruta vermelha e doce.','abacaxi':'Grande com casca espinhosa.','pera':'Fruta macia e suculenta.','kiwi':'Fruta marrom com interior verde.'
+      };
+      return dict[word]||'Uma palavra nova!';
+    }
+
+    // event wiring
+    document.getElementById('hearBtn').addEventListener('click',()=>{
+      const level = levels[state.levelIndex]; speak(level.target);
+    });
+    document.getElementById('listenAll').addEventListener('click',()=>{
+      const level = levels[state.levelIndex]; level.words.forEach((w,i)=>setTimeout(()=>speak(w.label),i*700));
+    });
+    document.getElementById('hintBtn').addEventListener('click',()=>{
+      const level = levels[state.levelIndex]; alert('Dica: a palavra começa com "'+level.target[0]+'"');
+    });
+    document.getElementById('nextLevel').addEventListener('click',nextLevel);
+    document.getElementById('checkBtn').addEventListener('click',checkSentence);
+    document.getElementById('clearBtn').addEventListener('click',clearSentence);
+
+    // init
+    updateHUD(); renderLevel();
+
+    // Accessibility: keyboard support to simulate clicks on fruits
+    document.addEventListener('keydown',e=>{
+      if(e.key>='1' && e.key<='9'){
+        const idx = Number(e.key)-1; const btns = market.querySelectorAll('.fruit'); if(btns[idx]) btns[idx].click();
+      }
+    });
+
+  </script>
+</body>
+</html>
